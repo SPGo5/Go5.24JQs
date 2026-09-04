@@ -46,17 +46,25 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>🔎節氣</title>
   <link rel="preconnect" href="https://fonts.googleapis.com">
-  <link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@400;600;700&family=Crimson+Pro:ital,wght@0,300;0,400;0,600;1,300;1,400&family=Klee+One&display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@400;600;700&family=Crimson+Pro:ital,wght@0,300;0,400;0,600;1,300;1,400&family=Klee+One&family=Corinthia&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="https://spgo5.github.io/Go5.SHARED/spgo-core.css">
   <style>
-    /* ── Portal-specific: 24JQ grid ── */
+    /* ── Portal-specific: 24JQ grid, grouped by season ── */
     .jq-grid {
-      display: grid;
-      grid-template-columns: repeat(4, 1fr);
-      gap: 10px;
+      display: flex;
+      flex-direction: column;
       width: 100%;
       max-width: 420px;
       margin: 10px 0 30px;
+    }
+    .jq-season-label {
+      margin-top: 22px;
+    }
+    .jq-grid-sub {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 160px));
+      justify-content: center;
+      gap: 12px;
     }
     .jq-btn {
       aspect-ratio: 1 / 1;
@@ -112,7 +120,7 @@
     .jq-result-name { font-family:'Klee One',cursive; font-size:36px; color:#f5f0e8; margin-top:20px; }
     .jq-result-line { font-family:'Crimson Pro',serif; font-size:18px; color:#f5f0e8; margin-top:4px; }
     .jq-result-gap { height:22px; }
-    .jq-result-msg { font-family:'Crimson Pro',serif; font-size:16px; color:var(--sky); text-align:center; margin-top:6px; }
+    .jq-result-msg { font-family: var(--font-oracle); font-size:26px; color:var(--sky); text-align:center; margin-top:6px; line-height:1.3; }
   </style>
 </head>
 <body>
@@ -169,7 +177,6 @@
 <div id="screen-jq-result" class="screen" data-screen-name="🔎節氣">
   <div class="inner-header" style="max-width:420px; width:100%;">
     <button class="back-btn" onclick="goTo('screen-jq-home')">‹<span class="back-btn-label"></span></button>
-    <span class="inner-title">Result</span>
   </div>
   <div id="jq-result-name" class="jq-result-name"></div>
   <div id="jq-result-date" class="jq-result-line"></div>
@@ -178,6 +185,7 @@
   <div class="jq-result-gap"></div>
   <div id="jq-result-msg2" class="jq-result-msg"></div>
   <div id="jq-result-msg1" class="jq-result-msg"></div>
+  <button class="jq-ok-btn" style="max-width:420px; margin-top:26px;" onclick="goTo('screen-jq-home')">🔎 Another 24JQ</button>
   <div class="portal-footer">
     <div class="footer-credit">Developed by <strong>Claude</strong> · Conceived &amp; directed by <strong>SPGo</strong></div>
     <div class="footer-copy">© 2026 · SPGo · All rights reserved</div>
@@ -274,17 +282,33 @@ function fmtApprox(jqno, year) {
 }
 
 // ================================================================
-// HOME GRID
+// HOME GRID — grouped into 4 seasons of 6, 2 columns x 3 rows each
 // ================================================================
+const JQ_SEASONS = [
+  { label: '🌱 Spring', start: 0 },
+  { label: '☀️ Summer', start: 6 },
+  { label: '🍂 Autumn', start: 12 },
+  { label: '❄️ Winter', start: 18 }
+];
 function renderJqGrid() {
   const grid = document.getElementById('jq-grid');
   grid.innerHTML = '';
-  JQ_LIST.forEach(jq => {
-    const btn = document.createElement('div');
-    btn.className = 'jq-btn';
-    btn.onclick = () => openYearModal(jq);
-    btn.innerHTML = '<img src="https://placehold.co/80x80/00004a/00BFFF?text=' + jq.no + '" alt="' + jq.cn + '"><div class="jq-name">' + jq.cn + '</div>';
-    grid.appendChild(btn);
+  JQ_SEASONS.forEach(season => {
+    const label = document.createElement('div');
+    label.className = 'fcs-section-label jq-season-label';
+    label.textContent = season.label;
+    grid.appendChild(label);
+
+    const sub = document.createElement('div');
+    sub.className = 'jq-grid-sub';
+    JQ_LIST.slice(season.start, season.start + 6).forEach(jq => {
+      const btn = document.createElement('div');
+      btn.className = 'jq-btn';
+      btn.onclick = () => openYearModal(jq);
+      btn.innerHTML = '<img src="https://placehold.co/80x80/00004a/00BFFF?text=' + jq.no + '" alt="' + jq.cn + '"><div class="jq-name">' + jq.cn + '</div>';
+      sub.appendChild(btn);
+    });
+    grid.appendChild(sub);
   });
 }
 
