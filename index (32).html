@@ -1,0 +1,525 @@
+<!--
+  ════════════════════════════════════════════════════════════
+  SPGo PORTAL — DESIGN SYSTEM RULES FOR CLAUDE
+  ════════════════════════════════════════════════════════════
+  This portal is part of the SPGo design system.
+  All shared design tokens (colours, fonts, button styles,
+  card types, header, footer) are defined in:
+    https://spgo5.github.io/Go5.SHARED/spgo-core.css
+    https://spgo5.github.io/Go5.SHARED/spgo-core.js
+
+  RULES:
+  1. NEVER redefine .card-hub, .card-portal, .card-ext,
+     .card-tool, .card-screen, or .card-alias locally.
+     Edit spgo-core.css instead.
+  2. NEVER redefine .portal-footer, .footer-credit,
+     or .footer-copy locally. Footer is shared.
+  3. NEVER redefine .inner-header locally.
+  4. To change any button colour, font, or style globally,
+     edit the CSS variable in spgo-core.css :root block.
+  5. Portal-specific CSS (e.g. JQ grid, year/timezone pickers)
+     is allowed in the local <style> block only if it does
+     not override any shared token or class.
+  6. NEVER redeclare spgo-core.js globals with let/const/var.
+     Assign only. Redeclaring causes SyntaxError, crashes login.
+  7. NEVER call updateProfileCorner() inside a portal's
+     setHomeState() override. spgo-core.js calls it after
+     setHomeState() returns. Duplicate calls cause profile
+     pic to flash then disappear.
+
+  BACKEND DEPENDENCY (flagged, not yet confirmed):
+  This portal calls a GAS action named `jqLookup` —
+    action=jqLookup&jqno=<1-24>&jqyear=<1940-2099>
+  expecting a JSON response with keys b7,b8,b9,b10,b11,b12
+  mapping to Lookup!B7:B12 after the backend writes
+  jqno→B2 and jqyear→B3. THIS ACTION NAME/SHAPE IS MY BEST
+  ESTIMATE, NOT A CONFIRMED FACT — it does not exist in
+  spgo-core.js or the GYO file, so it must be added (or
+  renamed to match) in the Apps Script project before the
+  result screen will populate.
+  ════════════════════════════════════════════════════════════
+-->
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>🔎節氣</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@400;600;700&family=Crimson+Pro:ital,wght@0,300;0,400;0,600;1,300;1,400&family=Klee+One&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="https://spgo5.github.io/Go5.SHARED/spgo-core.css">
+  <style>
+    /* ── Portal-specific: 24JQ grid ── */
+    .jq-grid {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 10px;
+      width: 100%;
+      max-width: 420px;
+      margin: 10px 0 30px;
+    }
+    .jq-btn {
+      aspect-ratio: 1 / 1;
+      background: var(--dim);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      gap: 4px;
+      transition: background 0.2s, border-color 0.2s;
+    }
+    .jq-btn:active { background: rgba(0,191,255,0.14); border-color: var(--sky); }
+    .jq-btn img { width: 60%; height: 60%; object-fit: contain; border-radius: 50%; }
+    .jq-btn .jq-name { font-family:'Klee One',cursive; font-size:12px; color:#f5f0e8; text-align:center; }
+
+    /* ── Modal shell (year / timezone) ── */
+    .jq-modal-backdrop {
+      display:none; position:fixed; inset:0; z-index:99999;
+      background:rgba(0,0,40,0.92); align-items:center; justify-content:center; padding:24px;
+    }
+    .jq-modal-backdrop.active { display:flex; }
+    .jq-modal-box {
+      background:#000073; border:1px solid rgba(0,191,255,0.3); border-radius:16px;
+      padding:24px; width:100%; max-width:380px; max-height:80vh; overflow-y:auto;
+      display:flex; flex-direction:column; gap:14px;
+    }
+    .jq-modal-title {
+      font-family:'Cinzel',serif; font-size:14px; color:var(--sky); letter-spacing:0.1em; text-align:center;
+    }
+    .jq-year-row, .jq-tz-row {
+      display:flex; flex-direction:column; gap:2px; padding:10px 12px;
+      border:1px solid var(--border); border-radius:10px; cursor:pointer;
+    }
+    .jq-year-row.selected, .jq-tz-row.selected { border-color: var(--sky); background:rgba(0,191,255,0.1); }
+    .jq-year-main { font-family:'Crimson Pro',serif; font-size:16px; color:#f5f0e8; font-weight:600; }
+    .jq-year-sub { font-family:'Crimson Pro',serif; font-size:11px; font-style:italic; color:rgba(255,255,255,0.5); }
+    .jq-tz-main { font-family:'Crimson Pro',serif; font-size:15px; color:#f5f0e8; }
+    .jq-tz-cities { font-family:'Crimson Pro',serif; font-size:11px; font-style:italic; color:rgba(255,255,255,0.5); }
+    .jq-tz-note { font-family:'Crimson Pro',serif; font-size:13px; color:rgba(255,255,255,0.7); text-align:center; }
+    .jq-tz-link { color:var(--sky); text-decoration:underline; cursor:pointer; font-size:13px; text-align:center; }
+    .jq-ok-btn {
+      width:100%; padding:14px; background:var(--sky); color:var(--navy);
+      font-family:'Cinzel',serif; font-size:13px; font-weight:700; border:none;
+      border-radius:10px; cursor:pointer; letter-spacing:0.1em;
+    }
+    .jq-ok-btn:disabled { opacity:0.4; cursor:not-allowed; }
+    .jq-cancel-btn { background:none; border:none; color:rgba(255,255,255,0.4); font-family:'Cinzel',serif; font-size:11px; cursor:pointer; letter-spacing:0.1em; align-self:center; }
+
+    /* ── Result screen ── */
+    .jq-result-name { font-family:'Klee One',cursive; font-size:36px; color:#f5f0e8; margin-top:20px; }
+    .jq-result-line { font-family:'Crimson Pro',serif; font-size:18px; color:#f5f0e8; margin-top:4px; }
+    .jq-result-gap { height:22px; }
+    .jq-result-msg { font-family:'Crimson Pro',serif; font-size:16px; color:var(--sky); text-align:center; margin-top:6px; }
+  </style>
+</head>
+<body>
+
+<!-- Profile pic corner -->
+<div id="profile-corner" onclick="toggleLogoutPopup()">
+  <img id="profile-corner-img" src="" alt="">
+  <div id="profile-corner-code"></div>
+</div>
+<div id="logout-popup">
+  <button onclick="doLogout()">⟵ Log out</button>
+</div>
+
+<!-- ═══════════════════════════════════
+     LOGIN SCREEN
+     ═══════════════════════════════════ -->
+<div id="screen-jq-login" class="screen active" data-screen-name="Login">
+  <div style="font-family:'Klee One',cursive;font-size:34px;color:#f5f0e8;text-shadow:0 0 8px rgba(255,245,80,0.8);margin-top:80px;margin-bottom:8px;">🔎節氣</div>
+  <div class="site-label">24JQ Lookup · SPGo</div>
+  <div class="card" onclick="startGoogleLogin()" style="max-width:320px;width:100%;justify-content:center;gap:12px;cursor:pointer;margin-top:20px;">
+    <svg width="20" height="20" viewBox="0 0 24 24"><path fill="#4285F4" d="M22.56 12.25c0-.78-.07-1.53-.2-2.25H12v4.26h5.92c-.26 1.37-1.04 2.53-2.21 3.31v2.77h3.57c2.08-1.92 3.28-4.74 3.28-8.09z"/><path fill="#34A853" d="M12 23c2.97 0 5.46-.98 7.28-2.66l-3.57-2.77c-.98.66-2.23 1.06-3.71 1.06-2.86 0-5.29-1.93-6.16-4.53H2.18v2.84C3.99 20.53 7.7 23 12 23z"/><path fill="#FBBC05" d="M5.84 14.09c-.22-.66-.35-1.36-.35-2.09s.13-1.43.35-2.09V7.07H2.18C1.43 8.55 1 10.22 1 12s.43 3.45 1.18 4.93l3.66-2.84z"/><path fill="#EA4335" d="M12 5.38c1.62 0 3.06.56 4.21 1.64l3.15-3.15C17.45 2.09 14.97 1 12 1 7.7 1 3.99 3.47 2.18 7.07l3.66 2.84c.87-2.6 3.3-4.53 6.16-4.53z"/></svg>
+    <span style="font-family:'Cinzel',serif;font-size:14px;color:white;">Sign in with Google</span>
+  </div>
+  <div id="login-error-jq" style="color:#ff8a80;font-size:13px;margin-top:16px;display:none;max-width:320px;text-align:center;"></div>
+</div>
+
+<!-- VERIFYING SCREEN -->
+<div id="screen-jq-verify" class="screen" style="justify-content:center;gap:20px;" data-screen-name="Verifying">
+  <div class="sp-loading">Loading…</div>
+</div>
+
+<!-- ═══════════════════════════════════
+     24JQ SELECTION (HOME) SCREEN
+     ═══════════════════════════════════ -->
+<div id="screen-jq-home" class="screen" data-screen-name="🔎節氣">
+  <div style="font-family:'Klee One',cursive;font-size:26px;color:#f5f0e8;text-align:center;margin:24px 0 20px;">🔎節氣</div>
+  <div class="jq-grid" id="jq-grid"></div>
+  <div class="portal-footer">
+    <div class="footer-credit">Developed by <strong>Claude</strong> · Conceived &amp; directed by <strong>SPGo</strong></div>
+    <div class="footer-copy">© 2026 · SPGo · All rights reserved</div>
+  </div>
+</div>
+
+<!-- ═══════════════════════════════════
+     LOOKUP LOADING SCREEN
+     ═══════════════════════════════════ -->
+<div id="screen-jq-loading" class="screen" style="justify-content:center;gap:20px;" data-screen-name="🔎節氣">
+  <div class="sp-loading">Looking up…</div>
+</div>
+
+<!-- ═══════════════════════════════════
+     RESULT SCREEN
+     ═══════════════════════════════════ -->
+<div id="screen-jq-result" class="screen" data-screen-name="🔎節氣">
+  <div class="inner-header" style="max-width:420px; width:100%;">
+    <button class="back-btn" onclick="goTo('screen-jq-home')">‹<span class="back-btn-label"></span></button>
+    <span class="inner-title">Result</span>
+  </div>
+  <div id="jq-result-name" class="jq-result-name"></div>
+  <div id="jq-result-date" class="jq-result-line"></div>
+  <div id="jq-result-time" class="jq-result-line"></div>
+  <div id="jq-result-tz" class="jq-result-line"></div>
+  <div class="jq-result-gap"></div>
+  <div id="jq-result-msg2" class="jq-result-msg"></div>
+  <div id="jq-result-msg1" class="jq-result-msg"></div>
+  <div class="portal-footer">
+    <div class="footer-credit">Developed by <strong>Claude</strong> · Conceived &amp; directed by <strong>SPGo</strong></div>
+    <div class="footer-copy">© 2026 · SPGo · All rights reserved</div>
+  </div>
+</div>
+
+<!-- ═══════════════════════════════════
+     YEAR + TIMEZONE MODAL
+     ═══════════════════════════════════ -->
+<div id="jq-year-modal" class="jq-modal-backdrop">
+  <div class="jq-modal-box">
+    <div class="jq-modal-title" id="jq-modal-jqname"></div>
+
+    <div id="jq-year-view">
+      <div class="jq-modal-title" style="margin-bottom:6px;">Select Year</div>
+      <select id="jq-year-select" class="dropdown-wrap" style="width:100%; padding:10px; border-radius:10px; background:rgba(255,255,255,0.06); color:#f5f0e8; border:1px solid var(--border); font-family:'Crimson Pro',serif; font-size:15px;"></select>
+      <div id="jq-year-period" class="jq-year-sub" style="text-align:center; margin-top:8px;"></div>
+
+      <div class="jq-tz-note" style="margin-top:18px;">Default timezone: GMT+7 🇻🇳 🇹🇭</div>
+      <div id="jq-tz-current" class="jq-tz-note" style="color:var(--sky);"></div>
+      <div class="jq-tz-link" onclick="openTzPicker()">Click here to change the timezone</div>
+
+      <button class="jq-ok-btn" style="margin-top:16px;" onclick="submitJqLookup()">OK</button>
+      <button class="jq-cancel-btn" onclick="closeYearModal()">✕ Cancel</button>
+    </div>
+
+    <div id="jq-tz-view" style="display:none;">
+      <div class="jq-modal-title" style="margin-bottom:6px;">Select Timezone</div>
+      <div id="jq-tz-list" style="display:flex; flex-direction:column; gap:8px;"></div>
+      <button class="jq-cancel-btn" style="margin-top:8px;" onclick="closeTzPicker()">‹ Back</button>
+    </div>
+  </div>
+</div>
+
+<script src="https://spgo5.github.io/Go5.SHARED/spgo-core.js"></script>
+<script>
+// ================================================================
+// 24JQ DATA
+// ================================================================
+const JQ_LIST = [
+  {no:1,  cn:'立春'}, {no:2,  cn:'雨水'}, {no:3,  cn:'驚蟄'}, {no:4,  cn:'春分'},
+  {no:5,  cn:'清明'}, {no:6,  cn:'穀雨'}, {no:7,  cn:'立夏'}, {no:8,  cn:'小滿'},
+  {no:9,  cn:'芒種'}, {no:10, cn:'夏至'}, {no:11, cn:'小暑'}, {no:12, cn:'大暑'},
+  {no:13, cn:'立秋'}, {no:14, cn:'處暑'}, {no:15, cn:'白露'}, {no:16, cn:'秋分'},
+  {no:17, cn:'寒露'}, {no:18, cn:'霜降'}, {no:19, cn:'立冬'}, {no:20, cn:'小雪'},
+  {no:21, cn:'大雪'}, {no:22, cn:'冬至'}, {no:23, cn:'小寒'}, {no:24, cn:'大寒'}
+];
+// THIS IS MY BEST ESTIMATE, NOT A CONFIRMED FACT: average Gregorian [month,day]
+// per term, used only for the dropdown's indicative period label. The
+// authoritative exact date/time comes back from the GAS lookup (B7-B10).
+const JQ_AVG_MD = {1:[2,4],2:[2,19],3:[3,5],4:[3,20],5:[4,5],6:[4,20],7:[5,5],8:[5,21],
+  9:[6,5],10:[6,21],11:[7,7],12:[7,22],13:[8,7],14:[8,23],15:[9,7],16:[9,23],
+  17:[10,8],18:[10,23],19:[11,7],20:[11,22],21:[12,7],22:[12,21],23:[1,5],24:[1,20]};
+
+const TZ_LIST = [
+  {off:0,  label:'GMT+0',  cities:'London · Lisbon · Accra'},
+  {off:1,  label:'GMT+1',  cities:'Paris · Berlin · Lagos'},
+  {off:2,  label:'GMT+2',  cities:'Cairo · Athens · Johannesburg'},
+  {off:3,  label:'GMT+3',  cities:'Moscow · Nairobi · Riyadh'},
+  {off:4,  label:'GMT+4',  cities:'Dubai · Baku'},
+  {off:5,  label:'GMT+5',  cities:'Karachi · Tashkent'},
+  {off:5.5,label:'GMT+5:30',cities:'New Delhi · Colombo'},
+  {off:6,  label:'GMT+6',  cities:'Dhaka · Almaty'},
+  {off:7,  label:'GMT+7',  cities:'Bangkok · Hanoi · Phnom Penh · Jakarta'},
+  {off:8,  label:'GMT+8',  cities:'Singapore · Beijing · Manila'},
+  {off:9,  label:'GMT+9',  cities:'Tokyo · Seoul'},
+  {off:10, label:'GMT+10', cities:'Sydney · Guam'},
+  {off:-5, label:'GMT-5',  cities:'New York · Toronto'},
+  {off:-6, label:'GMT-6',  cities:'Chicago · Mexico City'},
+  {off:-7, label:'GMT-7',  cities:'Denver · Phoenix'},
+  {off:-8, label:'GMT-8',  cities:'Los Angeles · Vancouver'}
+];
+
+let jqSelected = null;
+let jqYearSelected = new Date().getFullYear();
+let jqTzSelected = 7;
+
+const MONTH_NAMES = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
+function ordinal(d) {
+  if (d>3 && d<21) return d+'th';
+  switch (d%10) { case 1: return d+'st'; case 2: return d+'nd'; case 3: return d+'rd'; default: return d+'th'; }
+}
+function fmtApprox(jqno, year) {
+  const md = JQ_AVG_MD[jqno];
+  return MONTH_NAMES[md[0]-1] + ' ' + ordinal(md[1]) + ', ' + year;
+}
+
+// ================================================================
+// HOME GRID
+// ================================================================
+function renderJqGrid() {
+  const grid = document.getElementById('jq-grid');
+  grid.innerHTML = '';
+  JQ_LIST.forEach(jq => {
+    const btn = document.createElement('div');
+    btn.className = 'jq-btn';
+    btn.onclick = () => openYearModal(jq);
+    btn.innerHTML = '<img src="https://placehold.co/80x80/00004a/00BFFF?text=' + jq.no + '" alt="' + jq.cn + '"><div class="jq-name">' + jq.cn + '</div>';
+    grid.appendChild(btn);
+  });
+}
+
+// ================================================================
+// YEAR MODAL
+// ================================================================
+function openYearModal(jq) {
+  jqSelected = jq;
+  document.getElementById('jq-modal-jqname').textContent = jq.cn;
+  const sel = document.getElementById('jq-year-select');
+  sel.innerHTML = '';
+  for (let y = 1940; y <= 2099; y++) {
+    const opt = document.createElement('option');
+    opt.value = y;
+    opt.textContent = y;
+    if (y === jqYearSelected) opt.selected = true;
+    sel.appendChild(opt);
+  }
+  sel.onchange = () => { jqYearSelected = parseInt(sel.value, 10); updateYearPeriod(); };
+  updateYearPeriod();
+  updateTzNote();
+  document.getElementById('jq-year-view').style.display = '';
+  document.getElementById('jq-tz-view').style.display = 'none';
+  document.getElementById('jq-year-modal').classList.add('active');
+}
+function updateYearPeriod() {
+  const start = fmtApprox(jqSelected.no, jqYearSelected);
+  const end = fmtApprox(jqSelected.no, jqYearSelected + 1);
+  document.getElementById('jq-year-period').textContent = '~ ' + start + ' – ' + end;
+}
+function updateTzNote() {
+  const tz = TZ_LIST.find(t => t.off === jqTzSelected);
+  document.getElementById('jq-tz-current').textContent = jqTzSelected === 7 ? '' : 'Selected: ' + (tz ? tz.label : 'GMT+' + jqTzSelected);
+}
+function closeYearModal() { document.getElementById('jq-year-modal').classList.remove('active'); }
+
+// ================================================================
+// TIMEZONE PICKER
+// ================================================================
+function openTzPicker() {
+  const list = document.getElementById('jq-tz-list');
+  list.innerHTML = '';
+  TZ_LIST.forEach(tz => {
+    const row = document.createElement('div');
+    row.className = 'jq-tz-row' + (tz.off === jqTzSelected ? ' selected' : '');
+    row.innerHTML = '<div class="jq-tz-main">' + tz.label + '</div><div class="jq-tz-cities">' + tz.cities + '</div>';
+    row.onclick = () => { jqTzSelected = tz.off; closeTzPicker(); };
+    list.appendChild(row);
+  });
+  document.getElementById('jq-year-view').style.display = 'none';
+  document.getElementById('jq-tz-view').style.display = '';
+}
+function closeTzPicker() {
+  updateTzNote();
+  document.getElementById('jq-year-view').style.display = '';
+  document.getElementById('jq-tz-view').style.display = 'none';
+}
+
+// ================================================================
+// SUBMIT LOOKUP
+// ================================================================
+// Dedicated deployment for the 24JQ Lookup spreadsheet — separate from the
+// shared SPGo login GAS_URL, so this call must NOT go through gasJsonp()
+// (that helper is hardcoded to the shared login endpoint).
+const JQ_GAS_URL = 'https://script.google.com/macros/s/AKfycbyCgB_6AE3XhGNJm4179xMnVGBBn78_XN5veDEjRz88gP1FG2pcjt0RYjFb9ZKmpoh3/exec';
+
+function jqGasJsonp(params, onSuccess, onError, timeoutMs) {
+  const cbName = 'jqCB_' + Date.now() + '_' + Math.floor(Math.random()*9999);
+  const script = document.createElement('script');
+  const timer = setTimeout(() => { cleanup(); if (onError) onError('Timeout'); }, timeoutMs || 15000);
+  function cleanup() { clearTimeout(timer); delete window[cbName]; if (script.parentNode) script.parentNode.removeChild(script); }
+  window[cbName] = function(data) { cleanup(); onSuccess(data); };
+  script.onerror = function() { cleanup(); if (onError) onError('Script load failed'); };
+  document.head.appendChild(script);
+  script.src = JQ_GAS_URL + '?' + params + '&callback=' + cbName;
+}
+
+function submitJqLookup() {
+  closeYearModal();
+  goTo('screen-jq-loading');
+  // No action= param — the dedicated Code.gs doGet() reads jqno/jqyear directly.
+  const params = 'jqno=' + jqSelected.no + '&jqyear=' + jqYearSelected;
+  jqGasJsonp(params, function(data) {
+    if (data.error) {
+      goTo('screen-jq-home');
+      alert('Lookup failed: ' + data.error);
+      return;
+    }
+    document.getElementById('jq-result-name').textContent = jqSelected.cn;
+    if (jqTzSelected === 7) {
+      document.getElementById('jq-result-date').textContent = data.b7 || '';
+      document.getElementById('jq-result-time').textContent = data.b8 || '';
+      document.getElementById('jq-result-tz').textContent = 'GMT+7 🇻🇳 Vietnam 🇹🇭 Thailand';
+    } else {
+      document.getElementById('jq-result-date').textContent = data.b10 || '';
+      document.getElementById('jq-result-time').textContent = data.b9 || '';
+      const tz = TZ_LIST.find(t => t.off === jqTzSelected);
+      document.getElementById('jq-result-tz').textContent = tz ? tz.label : ('GMT+' + jqTzSelected);
+    }
+    const msg1El = document.getElementById('jq-result-msg1');
+    const msg2El = document.getElementById('jq-result-msg2');
+    msg1El.textContent = data.b11 || '';
+    msg1El.style.display = data.b11 ? '' : 'none';
+    msg2El.textContent = data.b12 || '';
+    msg2El.style.display = data.b12 ? '' : 'none';
+    goTo('screen-jq-result');
+  }, function(err) {
+    goTo('screen-jq-home');
+    alert('Lookup failed: ' + err);
+  });
+}
+
+// ================================================================
+// NAVIGATION (mirrors GYO's back-gesture-safe pattern)
+// ================================================================
+function renderScreen(screenId) {
+  document.querySelectorAll('.screen').forEach(s => {
+    s.classList.remove('active');
+    s.style.display = 'none';
+  });
+  const el = document.getElementById(screenId);
+  if (el) { el.style.display = 'flex'; el.classList.add('active'); window.scrollTo(0, 0); }
+
+  // Auto-label every back-btn in the new screen with the destination screen name
+  if (el) {
+    el.querySelectorAll('.back-btn').forEach(btn => {
+      const label = btn.querySelector('.back-btn-label');
+      if (!label) return;
+      const onclickAttr = btn.getAttribute('onclick') || '';
+      const match = onclickAttr.match(/goTo\(['"]([^'"]+)['"]\)/);
+      if (match) {
+        const destEl = document.getElementById(match[1]);
+        const destName = destEl ? (destEl.dataset.screenName || '') : '';
+        label.textContent = destName;
+      }
+    });
+  }
+}
+function goTo(screenId, _fromPopState) {
+  renderScreen(screenId);
+  if (!_fromPopState) {
+    try { history.pushState({ spgoScreen: screenId }, '', location.pathname + location.hash); } catch(e) {}
+  }
+}
+window.addEventListener('popstate', function(e) {
+  const screenId = (e.state && e.state.spgoScreen) || 'screen-jq-home';
+  goTo(screenId, true);
+});
+try { history.replaceState({ spgoScreen: 'screen-jq-home' }, '', location.pathname + location.hash); } catch(e) {}
+
+// ================================================================
+// LOGIN (mirrors GYO's OAuth + validateEmail flow)
+// ================================================================
+function gasJsonp(params, onSuccess, onError, timeoutMs) {
+  const cbName = 'gasCB_' + Date.now() + '_' + Math.floor(Math.random()*9999);
+  const script = document.createElement('script');
+  const timer = setTimeout(() => { cleanup(); if (onError) onError('Timeout'); }, timeoutMs || 15000);
+  function cleanup() { clearTimeout(timer); delete window[cbName]; if (script.parentNode) script.parentNode.removeChild(script); }
+  window[cbName] = function(data) { cleanup(); onSuccess(data); };
+  script.onerror = function() { cleanup(); if (onError) onError('Script load failed'); };
+  document.head.appendChild(script);
+  script.src = GAS_URL + '?' + params + '&callback=' + cbName;
+}
+function showLoginError(msg) {
+  const el = document.getElementById('login-error-jq');
+  if (el) { el.textContent = msg; el.style.display = 'block'; }
+  goTo('screen-jq-login');
+}
+function showVerifying() { goTo('screen-jq-verify'); }
+function startGoogleLogin() {
+  const el = document.getElementById('login-error-jq');
+  if (el) el.style.display = 'none';
+  // Uses the current page's own path as the redirect target rather than a
+  // hardcoded folder name, since I don't know this portal's final repo path —
+  // YOU SHOULD VERIFY THIS matches an authorized redirect URI in the Google OAuth console.
+  const redirectUri = window.location.origin + window.location.pathname;
+  const params = new URLSearchParams({
+    client_id: GOOGLE_CLIENT_ID, redirect_uri: redirectUri, response_type: 'token',
+    scope: 'email profile', prompt: 'select_account'
+  });
+  window.location.href = 'https://accounts.google.com/o/oauth2/v2/auth?' + params.toString();
+}
+async function validateWithToken(token) {
+  showVerifying();
+  try {
+    const resp = await fetch('https://www.googleapis.com/oauth2/v3/userinfo', { headers: { Authorization: 'Bearer ' + token } });
+    if (!resp.ok) { showLoginError('Google userinfo failed: ' + resp.status); return; }
+    const info = await resp.json();
+    const email = info.email;
+    if (!email) { showLoginError('Could not get your email. Please try again.'); return; }
+    gasJsonp('action=validateEmail&email=' + encodeURIComponent(email), function(data) {
+      if (data.valid) {
+        currentUser = data.idCode || email;
+        currentUserName = data.name || data.idCode || email;
+        isGuest = false;
+        try {
+          localStorage.setItem('go_saved_user', JSON.stringify({ user: currentUser, name: currentUserName, email: email, savedAt: Date.now() }));
+        } catch(e) {}
+        setHomeState();
+        updateProfileCorner();
+      } else {
+        showLoginError('Your account (' + email + ') is not registered.');
+      }
+    }, function(err) { showLoginError('Backend (Apps Script) connection failed: ' + err); });
+  } catch(e) { showLoginError('Google userinfo request threw: ' + e.message); }
+}
+function checkOAuthReturn() {
+  const hash = window.location.hash;
+  if (hash && hash.includes('access_token')) {
+    const params = new URLSearchParams(hash.substring(1));
+    const token = params.get('access_token');
+    if (token) { history.replaceState({}, '', window.location.pathname); validateWithToken(token); return; }
+  }
+  try {
+    const saved = localStorage.getItem('go_saved_user');
+    if (saved) {
+      const s = JSON.parse(saved);
+      const age = Date.now() - (s.savedAt || 0);
+      if (age < 30 * 24 * 3600 * 1000 && s.user && s.email) {
+        currentUser = s.user; currentUserName = s.name || s.user; isGuest = false;
+        setHomeState(); updateProfileCorner(); return;
+      } else { localStorage.removeItem('go_saved_user'); }
+    }
+  } catch(e) {}
+  goTo('screen-jq-login');
+}
+function setHomeState() { renderJqGrid(); goTo('screen-jq-home'); }
+function toggleLogoutPopup() {
+  const popup = document.getElementById('logout-popup');
+  if (popup) popup.style.display = popup.style.display === 'flex' ? 'none' : 'flex';
+}
+function doLogout() {
+  try { localStorage.removeItem('go_saved_user'); } catch(e) {}
+  const popup = document.getElementById('logout-popup');
+  if (popup) popup.style.display = 'none';
+  currentUser = null; currentUserName = 'Guest'; isGuest = false;
+  updateProfileCorner();
+  goTo('screen-jq-login');
+}
+
+document.addEventListener('DOMContentLoaded', function() {
+  checkOAuthReturn();
+});
+</script>
+</body>
+</html>
