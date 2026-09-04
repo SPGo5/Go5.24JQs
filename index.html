@@ -193,8 +193,10 @@
 
     <div id="jq-year-view">
       <div class="jq-modal-title" style="margin-bottom:6px;">Select Year</div>
-      <select id="jq-year-select" class="dropdown-wrap" style="width:100%; padding:10px; border-radius:10px; background:rgba(255,255,255,0.06); color:#f5f0e8; border:1px solid var(--border); font-family:'Crimson Pro',serif; font-size:15px;"></select>
-      <div id="jq-year-period" class="jq-year-sub" style="text-align:center; margin-top:8px;"></div>
+      <div id="jq-year-row-display" class="jq-year-row selected" onclick="openYearPicker()">
+        <div class="jq-year-main" id="jq-year-main-display"></div>
+        <div class="jq-year-sub" id="jq-year-period"></div>
+      </div>
 
       <div class="jq-tz-note" style="margin-top:18px;">Default timezone: GMT+7 🇻🇳 🇹🇭</div>
       <div id="jq-tz-current" class="jq-tz-note" style="color:var(--sky);"></div>
@@ -202,6 +204,12 @@
 
       <button class="jq-ok-btn" style="margin-top:16px;" onclick="submitJqLookup()">OK</button>
       <button class="jq-cancel-btn" onclick="closeYearModal()">✕ Cancel</button>
+    </div>
+
+    <div id="jq-year-list-view" style="display:none;">
+      <div class="jq-modal-title" style="margin-bottom:6px;">Select Year</div>
+      <div id="jq-year-list" style="display:flex; flex-direction:column; gap:8px; max-height:50vh; overflow-y:auto;"></div>
+      <button class="jq-cancel-btn" style="margin-top:8px;" onclick="closeYearPicker()">‹ Back</button>
     </div>
 
     <div id="jq-tz-view" style="display:none;">
@@ -286,19 +294,11 @@ function renderJqGrid() {
 function openYearModal(jq) {
   jqSelected = jq;
   document.getElementById('jq-modal-jqname').textContent = jq.cn;
-  const sel = document.getElementById('jq-year-select');
-  sel.innerHTML = '';
-  for (let y = 1940; y <= 2099; y++) {
-    const opt = document.createElement('option');
-    opt.value = y;
-    opt.textContent = y;
-    if (y === jqYearSelected) opt.selected = true;
-    sel.appendChild(opt);
-  }
-  sel.onchange = () => { jqYearSelected = parseInt(sel.value, 10); updateYearPeriod(); };
+  document.getElementById('jq-year-main-display').textContent = jqYearSelected;
   updateYearPeriod();
   updateTzNote();
   document.getElementById('jq-year-view').style.display = '';
+  document.getElementById('jq-year-list-view').style.display = 'none';
   document.getElementById('jq-tz-view').style.display = 'none';
   document.getElementById('jq-year-modal').classList.add('active');
 }
@@ -314,6 +314,36 @@ function updateTzNote() {
 function closeYearModal() { document.getElementById('jq-year-modal').classList.remove('active'); }
 
 // ================================================================
+// YEAR PICKER (custom themed list — replaces the native <select>,
+// which can't be restyled consistently across browsers/OSes)
+// ================================================================
+function openYearPicker() {
+  const list = document.getElementById('jq-year-list');
+  list.innerHTML = '';
+  for (let y = 1940; y <= 2099; y++) {
+    const row = document.createElement('div');
+    row.className = 'jq-year-row' + (y === jqYearSelected ? ' selected' : '');
+    row.id = 'jq-year-row-' + y;
+    const start = fmtApprox(jqSelected.no, y);
+    const end = fmtApprox(jqSelected.no, y + 1);
+    row.innerHTML = '<div class="jq-year-main">' + y + '</div><div class="jq-year-sub">~ ' + start + ' – ' + end + '</div>';
+    row.onclick = () => { jqYearSelected = y; closeYearPicker(); };
+    list.appendChild(row);
+  }
+  document.getElementById('jq-year-view').style.display = 'none';
+  document.getElementById('jq-year-list-view').style.display = '';
+  // Scroll the current selection into view instead of dropping the user at 1940
+  const sel = document.getElementById('jq-year-row-' + jqYearSelected);
+  if (sel) sel.scrollIntoView({ block: 'center' });
+}
+function closeYearPicker() {
+  document.getElementById('jq-year-main-display').textContent = jqYearSelected;
+  updateYearPeriod();
+  document.getElementById('jq-year-list-view').style.display = 'none';
+  document.getElementById('jq-year-view').style.display = '';
+}
+
+// ================================================================
 // TIMEZONE PICKER
 // ================================================================
 function openTzPicker() {
@@ -327,6 +357,7 @@ function openTzPicker() {
     list.appendChild(row);
   });
   document.getElementById('jq-year-view').style.display = 'none';
+  document.getElementById('jq-year-list-view').style.display = 'none';
   document.getElementById('jq-tz-view').style.display = '';
 }
 function closeTzPicker() {
