@@ -50,6 +50,7 @@
   <link rel="stylesheet" href="https://spgo5.github.io/Go5.SHARED/spgo-core.css">
   <style>
     /* ── Portal-specific: 24JQ grid, grouped by season ── */
+    /* ── Mobile-first: seasons stack, each an independent collapsible ── */
     .jq-grid {
       display: flex;
       flex-direction: column;
@@ -57,15 +58,26 @@
       max-width: 420px;
       margin: 10px 0 30px;
     }
+    .jq-season-block { width: 100%; }
     .jq-season-label {
       margin-top: 22px;
+      cursor: pointer;
+      user-select: none;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
     }
+    .jq-season-chevron { display: inline-block; font-size: 11px; transition: transform 0.2s; }
+    .jq-season-block.open .jq-season-chevron { transform: rotate(90deg); }
     .jq-grid-sub {
       display: grid;
       grid-template-columns: repeat(2, minmax(0, 160px));
       justify-content: center;
       gap: 12px;
+      margin-top: 12px;
     }
+    .jq-grid-sub.collapsed { display: none; }
     .jq-btn {
       aspect-ratio: 1 / 1;
       background: var(--dim);
@@ -82,6 +94,12 @@
     .jq-btn:active { background: rgba(0,191,255,0.14); border-color: var(--sky); }
     .jq-btn img { width: 60%; height: 60%; object-fit: contain; border-radius: 50%; }
     .jq-btn .jq-name { font-family:'Klee One',cursive; font-size:12px; color:#f5f0e8; text-align:center; }
+    /* No desktop breakpoint on purpose: fixed at the same ~420px width the
+       rest of the portal already uses everywhere (cards, footer, header) —
+       this is deliberately close to a real flagship phone's CSS viewport
+       width (OnePlus 13: 412px), so proportions and behavior (the
+       collapsible accordion) stay identical on any screen size. Desktop
+       just gets empty space on either side, by design. */
 
     /* ── Modal shell (year / timezone) ── */
     .jq-modal-backdrop {
@@ -293,14 +311,22 @@ const JQ_SEASONS = [
 function renderJqGrid() {
   const grid = document.getElementById('jq-grid');
   grid.innerHTML = '';
-  JQ_SEASONS.forEach(season => {
+  JQ_SEASONS.forEach((season, i) => {
+    const block = document.createElement('div');
+    block.className = 'jq-season-block';
+    block.id = 'jq-season-block-' + i;
+
     const label = document.createElement('div');
     label.className = 'fcs-section-label jq-season-label';
-    label.textContent = season.label;
-    grid.appendChild(label);
+    label.innerHTML = season.label + ' <span class="jq-season-chevron">▸</span>';
+    label.onclick = () => toggleSeason(i);
+    block.appendChild(label);
 
     const sub = document.createElement('div');
-    sub.className = 'jq-grid-sub';
+    // Collapsed by default on mobile (accordion); a CSS media query at
+    // 900px+ ignores this class entirely so desktop always shows all 4 open.
+    sub.className = 'jq-grid-sub collapsed';
+    sub.id = 'jq-grid-sub-' + i;
     JQ_LIST.slice(season.start, season.start + 6).forEach(jq => {
       const btn = document.createElement('div');
       btn.className = 'jq-btn';
@@ -308,8 +334,15 @@ function renderJqGrid() {
       btn.innerHTML = '<img src="https://placehold.co/80x80/00004a/00BFFF?text=' + jq.no + '" alt="' + jq.cn + '"><div class="jq-name">' + jq.cn + '</div>';
       sub.appendChild(btn);
     });
-    grid.appendChild(sub);
+    block.appendChild(sub);
+    grid.appendChild(block);
   });
+}
+function toggleSeason(i) {
+  const block = document.getElementById('jq-season-block-' + i);
+  const sub = document.getElementById('jq-grid-sub-' + i);
+  const nowOpen = sub.classList.toggle('collapsed') === false;
+  block.classList.toggle('open', nowOpen);
 }
 
 // ================================================================
