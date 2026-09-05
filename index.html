@@ -266,23 +266,48 @@ const JQ_AVG_MD = {1:[2,4],2:[2,19],3:[3,5],4:[3,20],5:[4,5],6:[4,20],7:[5,5],8:
   9:[6,5],10:[6,21],11:[7,7],12:[7,22],13:[8,7],14:[8,23],15:[9,7],16:[9,23],
   17:[10,8],18:[10,23],19:[11,7],20:[11,22],21:[12,7],22:[12,21],23:[1,5],24:[1,20]};
 
+// Complete list of all 38 UTC offsets actually in use worldwide (including
+// the half- and 45-minute zones), ordered ascending GMT-12 → GMT+14 —
+// the standard convention every real timezone picker follows.
 const TZ_LIST = [
-  {off:0,  label:'GMT+0',  cities:'London · Lisbon · Accra'},
-  {off:1,  label:'GMT+1',  cities:'Paris · Berlin · Lagos'},
-  {off:2,  label:'GMT+2',  cities:'Cairo · Athens · Johannesburg'},
-  {off:3,  label:'GMT+3',  cities:'Moscow · Nairobi · Riyadh'},
-  {off:4,  label:'GMT+4',  cities:'Dubai · Baku'},
-  {off:5,  label:'GMT+5',  cities:'Karachi · Tashkent'},
-  {off:5.5,label:'GMT+5:30',cities:'New Delhi · Colombo'},
-  {off:6,  label:'GMT+6',  cities:'Dhaka · Almaty'},
-  {off:7,  label:'GMT+7',  cities:'Bangkok · Hanoi · Phnom Penh · Jakarta'},
-  {off:8,  label:'GMT+8',  cities:'Singapore · Beijing · Manila'},
-  {off:9,  label:'GMT+9',  cities:'Tokyo · Seoul'},
-  {off:10, label:'GMT+10', cities:'Sydney · Guam'},
-  {off:-5, label:'GMT-5',  cities:'New York · Toronto'},
-  {off:-6, label:'GMT-6',  cities:'Chicago · Mexico City'},
-  {off:-7, label:'GMT-7',  cities:'Denver · Phoenix'},
-  {off:-8, label:'GMT-8',  cities:'Los Angeles · Vancouver'}
+  {off:-12,   label:'GMT-12',    cities:'Baker Island · Howland Island'},
+  {off:-11,   label:'GMT-11',    cities:'Pago Pago · Midway Atoll'},
+  {off:-10,   label:'GMT-10',    cities:'Honolulu · Tahiti'},
+  {off:-9.5,  label:'GMT-9:30',  cities:'Marquesas Islands'},
+  {off:-9,    label:'GMT-9',     cities:'Anchorage'},
+  {off:-8,    label:'GMT-8',     cities:'Los Angeles · Vancouver'},
+  {off:-7,    label:'GMT-7',     cities:'Denver · Phoenix'},
+  {off:-6,    label:'GMT-6',     cities:'Chicago · Mexico City'},
+  {off:-5,    label:'GMT-5',     cities:'New York · Toronto'},
+  {off:-4,    label:'GMT-4',     cities:'Santiago · Halifax'},
+  {off:-3.5,  label:'GMT-3:30',  cities:"St. John's, Newfoundland"},
+  {off:-3,    label:'GMT-3',     cities:'Buenos Aires · São Paulo'},
+  {off:-2,    label:'GMT-2',     cities:'South Georgia Island'},
+  {off:-1,    label:'GMT-1',     cities:'Azores · Cape Verde'},
+  {off:0,     label:'GMT+0',     cities:'London · Lisbon · Accra'},
+  {off:1,     label:'GMT+1',     cities:'Paris · Berlin · Lagos'},
+  {off:2,     label:'GMT+2',     cities:'Cairo · Athens · Johannesburg'},
+  {off:3,     label:'GMT+3',     cities:'Moscow · Nairobi · Riyadh'},
+  {off:3.5,   label:'GMT+3:30',  cities:'Tehran'},
+  {off:4,     label:'GMT+4',     cities:'Dubai · Baku'},
+  {off:4.5,   label:'GMT+4:30',  cities:'Kabul'},
+  {off:5,     label:'GMT+5',     cities:'Karachi · Tashkent'},
+  {off:5.5,   label:'GMT+5:30',  cities:'New Delhi · Colombo'},
+  {off:5.75,  label:'GMT+5:45',  cities:'Kathmandu'},
+  {off:6,     label:'GMT+6',     cities:'Dhaka · Almaty'},
+  {off:6.5,   label:'GMT+6:30',  cities:'Yangon'},
+  {off:7,     label:'GMT+7',     cities:'Bangkok · Hanoi · Phnom Penh · Jakarta'},
+  {off:8,     label:'GMT+8',     cities:'Singapore · Beijing · Manila'},
+  {off:8.75,  label:'GMT+8:45',  cities:'Eucla, Australia'},
+  {off:9,     label:'GMT+9',     cities:'Tokyo · Seoul'},
+  {off:9.5,   label:'GMT+9:30',  cities:'Adelaide · Darwin'},
+  {off:10,    label:'GMT+10',    cities:'Sydney · Guam'},
+  {off:10.5,  label:'GMT+10:30', cities:'Lord Howe Island'},
+  {off:11,    label:'GMT+11',    cities:'Solomon Islands · Nouméa'},
+  {off:12,    label:'GMT+12',    cities:'Auckland · Fiji'},
+  {off:12.75, label:'GMT+12:45', cities:'Chatham Islands'},
+  {off:13,    label:'GMT+13',    cities:"Nuku'alofa · Apia"},
+  {off:14,    label:'GMT+14',    cities:'Kiritimati'}
 ];
 
 let jqSelected = null;
@@ -408,7 +433,9 @@ function openTzPicker() {
   list.innerHTML = '';
   TZ_LIST.forEach(tz => {
     const row = document.createElement('div');
+    const rowId = 'jq-tz-row-' + String(tz.off).replace('.', '_').replace('-', 'neg');
     row.className = 'jq-tz-row' + (tz.off === jqTzSelected ? ' selected' : '');
+    row.id = rowId;
     row.innerHTML = '<div class="jq-tz-main">' + tz.label + '</div><div class="jq-tz-cities">' + tz.cities + '</div>';
     row.onclick = () => { jqTzSelected = tz.off; closeTzPicker(); };
     list.appendChild(row);
@@ -416,6 +443,9 @@ function openTzPicker() {
   document.getElementById('jq-year-view').style.display = 'none';
   document.getElementById('jq-year-list-view').style.display = 'none';
   document.getElementById('jq-tz-view').style.display = '';
+  const selRowId = 'jq-tz-row-' + String(jqTzSelected).replace('.', '_').replace('-', 'neg');
+  const selRow = document.getElementById(selRowId);
+  if (selRow) selRow.scrollIntoView({ block: 'center' });
 }
 function closeTzPicker() {
   updateTzNote();
