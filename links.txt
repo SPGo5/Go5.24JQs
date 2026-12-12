@@ -1,0 +1,30 @@
+# links.txt (Go5.24JQs) — web addresses and pictures used on the pages.  Format:   name | link   (# = note, keep the  | )
+# A line that is EMPTY hides that picture. A line that is MISSING uses the built-in address. Pictures must be DIRECT image links.
+# Super Portal (back button on the home page); lookup-url = Apps Script address of the 24JQ spreadsheet
+# jq-1 … jq-24: picture of each term (1 立春 … 24 大寒). Empty = the first character of the term is shown.
+super-portal | https://spgo5.github.io/Go5/
+lookup-url | https://script.google.com/macros/s/AKfycbyCgB_6AE3XhGNJm4179xMnVGBBn78_XN5veDEjRz88gP1FG2pcjt0RYjFb9ZKmpoh3/exec
+jq-1 | 
+jq-2 | 
+jq-3 | 
+jq-4 | 
+jq-5 | 
+jq-6 | 
+jq-7 | 
+jq-8 | 
+jq-9 | 
+jq-10 | 
+jq-11 | 
+jq-12 | 
+jq-13 | 
+jq-14 | 
+jq-15 | 
+jq-16 | 
+jq-17 | 
+jq-18 | 
+jq-19 | 
+jq-20 | 
+jq-21 | 
+jq-22 | 
+jq-23 | 
+jq-24 | 
