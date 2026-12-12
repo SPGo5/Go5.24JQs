@@ -1,0 +1,11 @@
+{
+  "name": "\ud83d\udd0e\u7bc0\u6c23",
+  "short_name": "24JQ",
+  "description": "24 Solar Terms Lookup",
+  "start_url": ".",
+  "display": "fullscreen",
+  "orientation": "portrait",
+  "background_color": "#00004a",
+  "theme_color": "#00004a",
+  "icons": []
+}
